@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="./docs/assets/banner.svg" alt="filamentify" width="100%" />
+</p>
+
+<p align="center">
   <img src="https://img.icons8.com/fluency/96/3d-printer.png" alt="Filamentify Logo" width="96" height="96" />
 </p>
 
