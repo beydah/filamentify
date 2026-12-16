@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Filamentify Isometric Spool Logo">
+  <defs>
+    <linearGradient id="bg" x1="20" y1="16" x2="236" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#171920" />
+      <stop offset="100%" stop-color="#09090b" />
+    </linearGradient>
+    <linearGradient id="topFace" x1="64" y1="48" x2="192" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#14b8a6" stop-opacity="0.16" />
+    </linearGradient>
+    <linearGradient id="rightFace" x1="128" y1="120" x2="196" y2="204" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.42" />
+      <stop offset="100%" stop-color="#059669" stop-opacity="0.18" />
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#bg)" stroke="#27272a" stroke-width="4" />
+  <polygon points="128,46 198,86 128,126 58,86" fill="url(#topFace)" stroke="#34d399" stroke-width="6" stroke-linejoin="round" />
+  <polygon points="58,86 128,126 128,206 58,166" fill="#10b981" fill-opacity="0.14" stroke="#10b981" stroke-width="6" stroke-linejoin="round" />
+  <polygon points="198,86 128,126 128,206 198,166" fill="url(#rightFace)" stroke="#34d399" stroke-width="6" stroke-linejoin="round" />
+  <!-- Filament layer rings -->
+  <path d="M90,86 L128,108 L166,86" fill="none" stroke="#ecfdf5" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M96,150 L128,168 L160,150" fill="none" stroke="#ecfdf5" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Extruder nozzle point -->
+  <circle cx="128" cy="70" r="8" fill="#ecfdf5" />
+</svg>

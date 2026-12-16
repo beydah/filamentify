@@ -41,26 +41,36 @@
     "no_link": "No link"
   },
   "nav": {
-    "dashboard": "Dashboard",
+    "dashboard": "Command Center",
     "filament": "Filament",
-    "orders": "Orders",
+    "orders": "Orders & Queue",
     "customers": "Customers",
     "materials": "Materials",
     "models": "Models",
     "account": "Account",
     "users": "Users",
     "settings": "Settings",
-    "stats": "Stats",
+    "stats": "Pricing & Profit",
     "products": "Products",
     "media": "Media",
     "posts": "Posts",
     "appearance": "Appearance",
-    "machines": "Machines",
+    "machines": "Print Farm",
     "forms": "Forms"
   },
   "app": {
     "name": "Filamentify",
-    "description": "3D Model Management System"
+    "description": "3D Print Farm OS & Production Manager"
+  },
+  "farm": {
+    "live_stream": "Live Telemetry",
+    "polling_mode": "Syncing",
+    "connect_printer": "Connect Printer",
+    "clear_bed": "Clear Bed → Ready",
+    "optimize_plates": "Optimize Plates (2D Batch)",
+    "auto_dispatch": "Auto-Dispatch Fleet (ΔE AMS)",
+    "new_order": "New Order",
+    "create_order_from_quote": "Create Order from Quote"
   },
   "filament": {
     "categories": "Filament Categories",

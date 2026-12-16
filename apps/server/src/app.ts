@@ -2,6 +2,7 @@ import express from "express"
 import { requireAdmin } from "./auth.js"
 import { config } from "./config.js"
 import { handleError } from "./http.js"
+import { farmRouter } from "./routes/farm.js"
 import { inventoryRouter } from "./routes/inventory.js"
 import { productsRouter } from "./routes/products.js"
 import { systemRouter } from "./routes/system.js"
@@ -21,6 +22,7 @@ export function createApp() {
   app.use("/api", requireAdmin)
   app.use(inventoryRouter)
   app.use(productsRouter)
+  app.use(farmRouter)
 
   app.use(handleError)
   return app

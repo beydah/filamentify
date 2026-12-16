@@ -35,6 +35,7 @@ export function corsMiddleware() {
 }
 
 export const requestHardening: RequestHandler = (req, res, next) => {
+  void req
   res.setHeader("X-Content-Type-Options", "nosniff")
   res.setHeader("X-Frame-Options", "DENY")
   res.setHeader("Referrer-Policy", "no-referrer")
@@ -50,6 +51,12 @@ export const requestHardening: RequestHandler = (req, res, next) => {
 const requestsPerMinute = new Map<string, { count: number; windowStart: number }>()
 
 export const basicRateLimit: RequestHandler = (req, res, next) => {
+  void res
+  if (req.path === "/api/farm/stream") {
+    next()
+    return
+  }
+
   const key = req.ip || req.socket.remoteAddress || "unknown"
   const currentTime = Date.now()
   const current = requestsPerMinute.get(key)
@@ -61,7 +68,7 @@ export const basicRateLimit: RequestHandler = (req, res, next) => {
   }
 
   current.count += 1
-  if (current.count > 240) {
+  if (current.count > 360) {
     next(new ApiError(429, "Too many requests", "rate_limited"))
     return
   }
@@ -73,6 +80,7 @@ const memoryStorage = multer.memoryStorage()
 
 function fileFilter(req: Express.Request, file: Express.Multer.File, callback: FileFilterCallback) {
   void req
+  void file
   callback(null, true)
 }
 
@@ -109,15 +117,65 @@ function hasWebpSignature(buffer: Buffer) {
   )
 }
 
-function hasStlSignature(buffer: Buffer) {
-  const asciiHeader = buffer.subarray(0, 5).toString("ascii").toLowerCase()
-  return asciiHeader === "solid" || buffer.length >= 84
+function hasDisallowedExecutableHeader(buffer: Buffer): boolean {
+  const head = buffer.subarray(0, Math.min(32, buffer.length)).toString("latin1").trimStart().toLowerCase()
+  if (head.startsWith("<?php") || head.startsWith("<html") || head.startsWith("<!doctype") || head.startsWith("<script")) {
+    return true
+  }
+  if (buffer.length >= 2 && buffer[0] === 0x4d && buffer[1] === 0x5a) {
+    return true
+  }
+  if (buffer.length >= 4 && buffer[0] === 0x7f && buffer[1] === 0x45 && buffer[2] === 0x4c && buffer[3] === 0x46) {
+    return true
+  }
+  return false
+}
+
+export function hasValidStlSignature(buffer: Buffer): boolean {
+  if (buffer.length === 0 || hasDisallowedExecutableHeader(buffer)) {
+    return false
+  }
+
+  // 1. Exact binary STL invariant: 80-byte header + 4-byte uint32 triangle count + 50 bytes per triangle
+  if (buffer.length >= 84) {
+    const triCount = buffer.readUInt32LE(80)
+    if (triCount > 0 && 84 + triCount * 50 === buffer.length) {
+      return true
+    }
+  }
+
+  // 2. ASCII STL validation
+  if (buffer.includes(0x00)) {
+    return false
+  }
+  const text = buffer.toString("latin1").trimStart()
+  const lower = text.toLowerCase()
+  return lower.startsWith("solid") && lower.includes("facet normal") && lower.includes("endsolid")
+}
+
+export function hasValid3mfSignature(buffer: Buffer): boolean {
+  return (
+    buffer.length >= 30 &&
+    !hasDisallowedExecutableHeader(buffer) &&
+    buffer[0] === 0x50 &&
+    buffer[1] === 0x4b &&
+    buffer[2] === 0x03 &&
+    buffer[3] === 0x04
+  )
 }
 
 function validateFile(file: Express.Multer.File, kind: UploadKind): string {
   const extension = path.extname(file.originalname).toLowerCase()
   const imageMimeTypes = new Set(["image/png", "image/jpeg", "image/webp"])
-  const modelMimeTypes = new Set(["model/stl", "application/sla", "application/octet-stream", "application/vnd.ms-pki.stl"])
+  const modelMimeTypes = new Set([
+    "model/stl",
+    "model/3mf",
+    "application/sla",
+    "application/octet-stream",
+    "application/vnd.ms-pki.stl",
+    "application/vnd.ms-package.3dmanufacturing-3dmodel+xml",
+    "application/zip",
+  ])
 
   if (kind === "image") {
     assert([".png", ".jpg", ".jpeg", ".webp"].includes(extension), 400, "Unsupported image extension", "upload_error")
@@ -132,9 +190,10 @@ function validateFile(file: Express.Multer.File, kind: UploadKind): string {
     return extension
   }
 
-  assert(extension === ".stl", 400, "Only STL model uploads are allowed", "upload_error")
+  assert([".stl", ".3mf"].includes(extension), 400, "Only .stl and .3mf model uploads are allowed", "upload_error")
   assert(modelMimeTypes.has(file.mimetype), 400, "Unsupported model MIME type", "upload_error")
-  assert(hasStlSignature(file.buffer), 400, "Model signature does not match STL format", "upload_error")
+  const validModel = extension === ".stl" ? hasValidStlSignature(file.buffer) : hasValid3mfSignature(file.buffer)
+  assert(validModel, 400, "Model binary signature failed magic-byte validation", "upload_error")
   return extension
 }
 

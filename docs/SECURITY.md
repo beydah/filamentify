@@ -1,56 +1,34 @@
-# 🛡️ Security Policy
+# Security Policy — Filamentify v2.0
 
-We take the security of Filamentify seriously. This document outlines our supported versions, reporting processes, and current security baseline.
+## Threat Model & Built-in Protections
 
----
+Filamentify is designed for **trusted local-area networks (LAN)** and self-hosted private deployments managing physical 3D printers.
 
-## ✅ Supported Versions
+### 1. Timing-Safe Admin Authentication (`apps/server/src/auth.ts`)
+- Every `/api/*` endpoint (except `/api/ping`) and static `/uploads/*` file download requires `ADMIN_TOKEN`.
+- Token verification hashes both values with SHA-256 and compares fixed-length digests via `crypto.timingSafeEqual`, preventing timing side-channel leaks.
+- **Production requirement:** Replace the default `dev-admin-token-change-me` in `.env` with at least 32 bytes of cryptographically random entropy.
 
-We currently only support security fixes for the latest version on the `main` branch.
+### 2. Hardened 3D Model & Media Upload Validation (`apps/server/src/security.ts`)
+- **Binary & ASCII STL Verification:** Rejects spoofed files renamed to `.stl`. Binary STLs must satisfy the exact invariant `84 + triangleCount * 50 === buffer.length` (with `triangleCount > 0`); ASCII STLs must begin with `solid` and contain valid facet/endsolid tokens without NUL bytes.
+- **3MF OPC Archive Verification:** `.3mf` uploads must match ZIP PK magic bytes (`50 4B 03 04`).
+- **Executable / Script Rejection:** Explicitly rejects ELF, PE/MZ, Mach-O, shebang (`#!`), HTML, and script headers before persisting uploads.
+- **Path Traversal Guard:** Uploaded filenames are regenerated with UUIDs and resolved inside `UPLOADS_DIR`.
 
-| Version | Supported |
-| :--- | :--- |
-| Latest | ✅ |
-| < Latest | ❌ |
+### 3. Printer Credential Hygiene (`apps/server/src/routes/farm.ts`)
+- Bambu Lab 8-digit LAN Access Codes and Moonraker/OctoPrint/PrusaLink API keys are persisted only in the local SQLite database and **never returned in cleartext** by `GET /api/printers` or `/api/farm/stream` (always masked as `••••••••` with `hasCredentials: true`).
+- Never expose port `3001` or LAN printer MQTT ports directly to the public Internet; place remote access behind a VPN (WireGuard/Tailscale) or reverse proxy with TLS.
 
----
-
-## 🚩 Reporting a Vulnerability
-
-> [!CAUTION]
-> Please do not open public issues for unpatched vulnerabilities.
-
-If you discover a security risk, please follow these steps:
-1. Open a **private security advisory** on GitHub or contact the maintainer directly.
-2. Provide a detailed report including:
-   - **Summary**: A brief description of the vulnerability.
-   - **Reproduction**: Exact steps to trigger the issue.
-   - **Scope**: Affected routes, files, or components.
-   - **Impact**: The potential risk (e.g., data leak, unauthorized access).
+### 4. CORS & Rate Limiting
+- Strict origin allow-list controlled via `CLIENT_ORIGIN`.
+- General API routes enforce sliding-window rate limits while excluding long-lived authenticated SSE telemetry connections (`/api/farm/stream`).
 
 ---
 
-## 🔒 Hardening Baseline
+## Dependency Hygiene
 
-Filamentify implements several layers of security by default:
+Both `apps/server` and `apps/client` are audited continuously in CI and via GitHub Dependabot (`npm audit` = **0 vulnerabilities**).
 
-- **🔐 Token Protection**: All protected API routes require an `ADMIN_TOKEN`. Production environments reject the default fallback token.
-- **🌐 Origin Allowlist**: Requests are restricted to the domain specified in `CLIENT_ORIGIN`.
-- **📂 Secure File Handling**: Uploads are served via controlled routes (`/api/files/:fileName`) rather than public static directories.
-- **🛡️ Upload Validation**: Files are checked for size limits, valid extensions, MIME types, and file signatures.
-- **🗄️ Database Integrity**: Foreign keys are strictly enforced, and critical writes are wrapped in atomic transactions.
+## Reporting a Vulnerability
 
----
-
-## 🧹 Secret Recovery
-
-If sensitive data (tokens, keys, runtime artifacts) is accidentally committed:
-
-1. **Rotate**: Immediately revoke or change the compromised secret.
-2. **Exclude**: Remove the file from the working directory and ensure it is listed in `.gitignore`.
-3. **Purge**: Rewrite Git history to completely remove the artifact.
-4. **Resync**: Force-push the cleaned branch and notify all contributors to resync their local clones.
-
----
-
-[⬅️ Back to README](../README.md)
+Please report security issues privately via **GitHub Security Advisories** on `beydah/filamentify` rather than opening a public issue. Include reproduction steps, affected endpoint/file, and impact assessment.

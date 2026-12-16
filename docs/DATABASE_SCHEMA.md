@@ -1,128 +1,78 @@
-# 🗄️ Database Schema
+# Database Schema — Filamentify v2.0
 
-Filamentify uses **SQLite** through the `better-sqlite3` library. This document outlines the data structures and relationships within the system.
-
-> [!NOTE]
-> The live database file is located at `data/filamentify.sqlite` and is ignored by Git. 
-> The schema source of truth is [`apps/server/src/db.ts`](../apps/server/src/db.ts).
+Filamentify runs on **SQLite 3 in WAL mode** (`PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;`) managed automatically at startup in `apps/server/src/db.ts`.
 
 ---
 
-## 🗺️ Entity Relationship Diagram
+## 1. Print Farm Operations Tables (New in v2.0)
 
-```mermaid
-erDiagram
-    Category_TB ||--o{ Filament_TB : contains
-    ModelCategory_TB ||--o{ Model_TB : contains
-    MaterialCategory_TB ||--o{ Material_TB : contains
-    ProductCategory_TB ||--o{ Product_TB : contains
-    Product_TB ||--o{ ProductMaterials_TB : uses
-    Product_TB ||--o{ ProductModels_TB : uses
-    Product_TB ||--o{ ProductFilaments_TB : uses
-    Material_TB ||--o{ ProductMaterials_TB : includes
-    Model_TB ||--o{ ProductModels_TB : includes
-    Filament_TB ||--o{ ProductFilaments_TB : includes
-    Product_TB ||--o{ Product_TB : variants
-```
+### `Printer_TB`
+Stores connected physical LAN printers (`bambu_mqtt`, `moonraker`, `octoprint`, `prusalink`) and virtual simulation nodes.
 
----
+| Column | Type | Notes |
+| --- | --- | --- |
+| `ID` | `INTEGER PK` | Auto-increment printer node ID |
+| `Name`, `Brand`, `Model` | `TEXT` | Display identity (`bambulab`, `klipper`, `octoprint`, `prusalink`, `simulator`) |
+| `Protocol`, `Host`, `Port` | `TEXT / INTEGER` | Transport binding (e.g., `bambu_mqtt`, `192.168.1.50`, `8883`) |
+| `SerialNumber`, `AccessCode`, `ApiKey` | `TEXT` | Stored locally; `AccessCode` and `ApiKey` are masked (`••••••••`) in API responses |
+| `NozzleMm`, `BedX`, `BedY`, `BedZ` | `REAL / INTEGER` | Physical envelope used by 2D plate batcher & auto-dispatch |
+| `PowerWatts`, `HourlyDepreciation` | `REAL` | Cost parameters for energy & wear calculations |
+| `Status`, `Progress`, `CurrentJobId`, `CurrentTaskName` | `TEXT / REAL / INTEGER` | `idle`, `printing`, `paused`, `bed_clear`, `error`, `offline` |
+| `LayerNum`, `TotalLayers`, `RemainingMinutes` | `INTEGER` | Live print progress counters |
+| `NozzleTemp`, `NozzleTarget`, `BedTemp`, `BedTarget`, `ChamberTemp` | `REAL` | Live thermal telemetry (°C) |
+| `AmsJson` | `TEXT (JSON)` | Array of `AmsTray` (`slot`, `material`, `colorHex`, `colorName`, `remainPercent`, `active`) |
+| `CameraUrl`, `LastError`, `TotalPrintHours`, `LastSeenAt` | `TEXT / REAL` | Diagnostics & lifetime utilization |
 
-## 📋 Core Tables
+### `Order_TB`
+Customer production orders from Etsy, Shopify, Direct, or B2B channels.
 
-### 🏷️ Categories
-Standardized category tables for various inventory types.
+| Column | Type | Notes |
+| --- | --- | --- |
+| `ID`, `OrderCode` | `INTEGER PK / TEXT UNIQUE` | Unique order reference (`ORD-2026-...`) |
+| `CustomerName`, `CustomerEmail`, `Channel` | `TEXT` | Customer metadata & sales channel |
+| `ProductName`, `Material`, `ColorHex`, `ColorName` | `TEXT` | Target material & perceptual color target |
+| `Quantity`, `PartWidthMm`, `PartDepthMm`, `PartHeightMm` | `INTEGER / REAL` | 2D shelf-bin geometry inputs |
+| `GramsPerUnit`, `PurgeGramsPerUnit`, `MinutesPerUnit`, `NozzleMm` | `REAL` | Filament consumption, AMS purge, cycle time & nozzle |
+| `Priority`, `DueAt` | `INTEGER / TEXT` | `1–5` priority & ISO deadline for $S_j$ dispatch scoring |
+| `UnitPrice`, `TotalPrice`, `EstimatedCost`, `EstimatedProfit` | `REAL` | Unit & order economics |
+| `Status`, `Notes`, `CreatedAt` | `TEXT` | `new`, `queued`, `printing`, `post_processing`, `completed`, `cancelled` |
 
-| Table Name | Fields | Description |
-| :--- | :--- | :--- |
-| `Category_TB` | `ID`, `Name` | Filament categories |
-| `ModelCategory_TB` | `ID`, `Name` | 3D model categories |
-| `MaterialCategory_TB` | `ID`, `Name` | Non-filament material categories |
-| `ProductCategory_TB` | `ID`, `Name` | Sellable product categories |
+### `PrintJob_TB`
+Batched 2D build plates queued or printing across the farm.
 
----
+| Column | Type | Notes |
+| --- | --- | --- |
+| `ID`, `JobCode`, `OrderIdsJson`, `BatchName` | `INTEGER / TEXT` | Linked source orders & batch label |
+| `Material`, `ColorHex`, `ColorName`, `NozzleMm` | `TEXT / REAL` | Shared plate compatibility key |
+| `RequiredBedX`, `RequiredBedY`, `PartCount`, `PlateUtilizationPct` | `INTEGER / REAL` | 2D packing dimensions & fill percentage |
+| `TotalGrams`, `EstimatedMinutes`, `Priority`, `DueAt` | `REAL / INTEGER / TEXT` | Production load & urgency |
+| `Status`, `PrinterId`, `AmsSlotIndex`, `MatchDeltaE`, `MatchReason` | `TEXT / INTEGER / REAL` | Kanban status (`queued`, `printing`, `bed_clear`, `completed`) & CIELAB match audit |
+| `StartedAt`, `CompletedAt`, `CreatedAt` | `TEXT` | Execution timestamps |
 
-### 🧶 `Filament_TB`
-Tracks filament inventory and stock levels.
-
-| Field | Type | Description |
-| :--- | :--- | :--- |
-| `ID` | INTEGER | Primary Key |
-| `CategoryID` | INTEGER | Foreign Key to `Category_TB` |
-| `Name` | TEXT | Display name |
-| `Color` | TEXT | Hex code or name |
-| `Price` | REAL | Purchase price |
-| `Gram` | INTEGER | Total weight |
-| `Available_Gram` | INTEGER | Remaining weight |
-| `Status` | TEXT | Current state |
-| `Score` | INTEGER | Quality rating |
-| `Link` | TEXT | Purchase URL |
-
----
-
-### 🧊 `Model_TB`
-Definitions for 3D printed models.
-
-| Field | Type | Description |
-| :--- | :--- | :--- |
-| `ID` | INTEGER | Primary Key |
-| `CategoryID` | INTEGER | Foreign Key to `ModelCategory_TB` |
-| `Name` | TEXT | Model name |
-| `Link` | TEXT | Source URL (Printables, Thingiverse, etc.) |
-| `Gram` | INTEGER | Estimated weight per print |
-| `FilePath` | TEXT | Path to local STL/3MF file |
-| `PieceCount` | INTEGER | Number of parts |
+### `PricingProfile_TB`
+Reusable industrial pricing presets (electricity, power, depreciation, labor, failure %, fees, target margin, purge %).
 
 ---
 
-### 🛠️ `Material_TB`
-Supplementary inventory (bearings, screws, packaging).
+## 2. Catalog, Inventory & Product BOM Tables (10 Core Tables)
 
-| Field | Type | Description |
-| :--- | :--- | :--- |
-| `ID` | INTEGER | Primary Key |
-| `CategoryID` | INTEGER | Foreign Key to `MaterialCategory_TB` |
-| `Name` | TEXT | Material name |
-| `Quantity` | INTEGER | Stock count |
-| `TotalPrice` | REAL | Total cost for the quantity |
-| `UsagePerUnit` | INTEGER | How much is used per product |
-
----
-
-### 🛒 `Product_TB`
-Final sellable product records.
-
-| Field | Type | Description |
-| :--- | :--- | :--- |
-| `ID` | INTEGER | Primary Key |
-| `Name` | TEXT | Product title |
-| `Description` | TEXT | Detailed info |
-| `Price` | REAL | Selling price |
-| `Stock` | INTEGER | Inventory count |
-| `ImageFront` | TEXT | Filename in `data/uploads/` |
-| `ImageBack` | TEXT | Filename in `data/uploads/` |
-| `ProfitMultiplier` | REAL | Calculation helper |
-| `ParentID` | INTEGER | Self-referencing FK for variants |
+| Table | Purpose | Key Foreign Keys |
+| --- | --- | --- |
+| `Category_TB` | Unified categories scoped by `Type` (`Filament`, `Model`, `Material`, `Product`) | — |
+| `Filament_TB` | Spool stock ledger (`Gram`, `Available_Gram`, `Color_Code`, `Price`) | `Category_ID → Category_TB` |
+| `Model_TB` | 3D STL/3MF model metadata, piece count, weight & file path | `Category_ID → Category_TB` |
+| `Material_TB` | Non-filament parts (magnets, screws, packaging) & unit usage | `Category_ID → Category_TB` |
+| `Product_TB` | Sellable products with optional `Parent_Product_ID` sub-product variants | `Category_ID`, `Parent_Product_ID` |
+| `Product_Model_TB` | Product ↔ 3D Model BOM join (`Quantity`) | `Product_ID`, `Model_ID` |
+| `Product_Material_TB` | Product ↔ Hardware Material BOM join (`Quantity`) | `Product_ID`, `Material_ID` |
+| `Product_Filament_TB` | Product ↔ Filament color/spool mapping | `Product_ID`, `Filament_ID` |
+| `Product_Image_TB` | Product gallery image references | `Product_ID` |
+| `Media_TB` | Uploaded image/model file index | — |
 
 ---
 
-## 🔗 Relationship Tables
+## 3. Indexes & Integrity
 
-These tables handle the Many-to-Many relationships between Products and their components.
-
-| Table Name | Primary Fields | Extra Fields |
-| :--- | :--- | :--- |
-| `ProductMaterials_TB` | `ProductID`, `MaterialID` | `Quantity` |
-| `ProductModels_TB` | `ProductID`, `ModelID` | `Quantity` |
-| `ProductFilaments_TB` | `ProductID`, `FilamentID` | `Quantity` |
-
----
-
-## 💡 Implementation Notes
-
-- **Foreign Keys**: Enabled at runtime via `PRAGMA foreign_keys = ON`.
-- **Transactions**: Complex operations (like Product updates) are wrapped in atomic transactions.
-- **File Storage**: Only file names are stored in the DB; actual binaries reside in `data/uploads/`.
-
----
-
-[⬅️ Back to README](../README.md)
+- Strict foreign keys (`ON DELETE RESTRICT` / `ON DELETE CASCADE` / `ON DELETE SET NULL`) enforced per connection.
+- Indexes on `PrintJob_TB(Status, Priority DESC)`, `Order_TB(Status, DueAt)`, and `Printer_TB(Status)` keep queue ranking and SSE telemetry queries sub-millisecond.
+- Idempotent startup seeding (`seedFarmDefaults()`) inserts demo farm records only when `Printer_TB` is empty and `SEED_DEMO_FARM !== "false"`.

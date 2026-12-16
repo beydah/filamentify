@@ -41,26 +41,36 @@
     "no_link": "Bağlantı yok"
   },
   "nav": {
-    "dashboard": "Panel",
+    "dashboard": "Komuta Merkezi",
     "filament": "Filament",
-    "orders": "Siparişler",
+    "orders": "Sipariş & Kuyruk",
     "customers": "Müşteriler",
     "materials": "Malzemeler",
     "models": "Modeller",
     "account": "Hesap",
     "users": "Kullanıcılar",
     "settings": "Ayarlar",
-    "stats": "İstatistikler",
+    "stats": "Fiyat & Kâr",
     "products": "Ürünler",
     "media": "Ortamlar",
     "posts": "Yazılar",
     "appearance": "Görünüm",
-    "machines": "Makineler",
+    "machines": "Baskı Çiftliği",
     "forms": "Formlar"
   },
   "app": {
     "name": "Filamentify",
-    "description": "3D Model Yönetim Sistemi"
+    "description": "3D Baskı Çiftliği ve Üretim İşletim Sistemi"
+  },
+  "farm": {
+    "live_stream": "Canlı Telemetri",
+    "polling_mode": "Senkron",
+    "connect_printer": "Yazıcı Bağla",
+    "clear_bed": "Tablayı Temizle → Hazır",
+    "optimize_plates": "Tablaları Optimize Et (2D)",
+    "auto_dispatch": "Otomatik Dağıt (ΔE AMS)",
+    "new_order": "Yeni Sipariş",
+    "create_order_from_quote": "Tekliften Sipariş Oluştur"
   },
   "filament": {
     "categories": "Filament Kategorileri",

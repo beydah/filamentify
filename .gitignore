@@ -17,6 +17,8 @@ apps/server/uploads/
 apps/server/Filamentify_DB.sqlite
 *.sqlite
 *.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
 *.sqlite3
 *.db
 *.db-journal
