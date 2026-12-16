@@ -19,6 +19,14 @@
 
 ---
 
+## Live Product Tour
+
+<div align="center">
+  <img src="./assets/demo.gif" alt="Filamentify v2.0 Print Farm OS — 24s Live Walkthrough" width="100%" />
+</div>
+
+---
+
 ## Why Filamentify v2.0?
 
 Commercial 3D print farm platforms lock telemetry, AMS color matching, plate batching, and unit-economics calculators behind per-printer SaaS subscriptions. **Filamentify v2.0** combines the best operational patterns of modern print farms into one fast, local-first TypeScript monorepo with zero cloud lock-in:
